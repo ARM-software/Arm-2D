@@ -2719,11 +2719,22 @@ void __MVE_WRAPPER( __arm_2d_impl_rgb16_copy)(   uint16_t *phwSource,
                                 int16_t iTargetStride,
                                 arm_2d_size_t *ptCopySize)
 {
+    const int32_t iLastRow = (int32_t)ptCopySize->iHeight - 1;
+
     /*
      * 16-bit Narrow copy case:
      * use column copy with scatter / gather
+     *
+     * NOTE: __arm_copy_16_mve_narrow() keeps the row offsets in unsigned
+     *       16-bit vector lanes (in pixels). An offset above 65535 wraps
+     *       around and addresses the wrong row. For non-negative strides,
+     *       the last row offset, iLastRow * iStride, is checked for both
+     *       the source and the target; copies that do not fit fall back
+     *       to the row-by-row copies below.
      */
-    if(ptCopySize->iWidth <= 4) {
+    if (    (ptCopySize->iWidth <= 4)
+        &&  (iLastRow * iSourceStride <= 65535)
+        &&  (iLastRow * iTargetStride <= 65535)) {
         __arm_copy_16_mve_narrow(phwSource,
                                     iSourceStride,
                                     phwTarget,
